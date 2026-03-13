@@ -1,0 +1,272 @@
+\documentclass[12pt,a4paper]{article}
+
+% -------------------- Packages --------------------
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[english]{babel}
+\usepackage{lmodern}
+\usepackage{amsmath, amssymb}
+\usepackage{geometry}
+\geometry{margin=2.5cm}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{float}
+\usepackage{hyperref}
+
+% -------------------- Title --------------------
+\title{Pricing European Options}
+\author{Pîrvulescu Gabriela, Stoica Antonia}
+\date{}
+
+\begin{document}
+\maketitle
+
+
+\section{Introduction}
+
+
+The goal of this project is to estimate the price of a European option using Monte Carlo simulation within the Black--Scholes model. The problem is relevant from an economic and financial perspective, as options are derivative instruments widely used for investment and risk management.
+
+Although an exact analytical formula exists for standard European options, the Monte Carlo method is important because it extends directly to more complex situations where closed-form solutions are no longer available. In this project, the Monte Carlo method is validated by comparing results with analytical Black--Scholes prices.
+
+
+\section{European Options}
+
+
+A European \emph{call} option gives the holder the right (but not the obligation) to buy the underlying asset at maturity \(T\) at a fixed price \(K\), called the strike price. The value of the option at maturity (payoff) is:
+\[
+f_{\text{call}}(S_T) = \max(S_T - K, 0).
+\]
+
+A European \emph{put} option gives the right to sell the underlying asset at price \(K\), with payoff:
+\[
+f_{\text{put}}(S_T) = \max(K - S_T, 0).
+\]
+
+European options can only be exercised at maturity, unlike American options, which allow early exercise.
+
+
+\section{The Black--Scholes Model}
+
+
+The Black--Scholes model assumes that the price of the underlying asset \(S_t\) evolves according to a geometric Brownian motion:
+\[
+dS_t = \mu S_t\,dt + \sigma S_t\,dW_t,
+\]
+where \(\sigma\) is the constant volatility and \(W_t\) is a standard Brownian motion.
+
+Under the risk-neutral measure, the drift becomes the risk-free rate \(r\), and the solution of the stochastic equation at maturity is:
+\[
+S_T = S_0 \exp\!\left( (r - \tfrac{1}{2}\sigma^2)T + \sigma \sqrt{T}\,Z \right),
+\]
+where \(Z \sim \mathcal{N}(0,1)\). It follows that \(S_T\) is log-normally distributed.
+
+
+\section{Option Pricing as an Expected Value}
+
+
+In the absence of arbitrage, the price of an option equals the discounted expected value of the payoff under the risk-neutral measure:
+\[
+V(0) = e^{-rT}\mathbb{E}[f(S_T)].
+\]
+
+This formulation underlies both the analytical Black--Scholes solution and the Monte Carlo method.
+
+
+\section{The Monte Carlo Method}
+
+
+The Monte Carlo method estimates the expected value through numerical simulation. The procedure used is as follows:
+\begin{enumerate}
+\item A large number \(N\) of random values for \(S_T\) are generated according to the risk-neutral distribution.
+\item The option payoff is computed for each value.
+\item The payoffs are averaged and discounted by the factor \(e^{-rT}\).
+\end{enumerate}
+
+The Monte Carlo estimator of the option price is:
+\[
+\widehat{V}_N = e^{-rT}\frac{1}{N}\sum_{i=1}^N f(S_T^{(i)}).
+\]
+
+By the Law of Large Numbers, the estimator is consistent, converging to the true value \(V(0)\) as \(N\) increases.
+
+
+\section{Central Limit Theorem and Error Analysis}
+
+
+We define the random variables:
+\[
+X_i = e^{-rT} f(S_T^{(i)}),
+\]
+which are independent and identically distributed, with mean \(V(0)\) and finite variance.
+
+By the Central Limit Theorem:
+\[
+\sqrt{N}(\widehat{V}_N - V(0)) \xrightarrow{d} \mathcal{N}(0,\sigma^2),
+\]
+where \(\sigma^2 = \mathrm{Var}(X_i)\).
+
+For sufficiently large \(N\), a 95\% confidence interval for the option price is:
+\[
+\widehat{V}_N \pm 1.96 \cdot \frac{s_N}{\sqrt{N}},
+\]
+where \(s_N\) is the sample standard deviation.
+
+Furthermore, for a desired error margin \(\varepsilon\), the required number of simulations is approximately:
+\[
+N \approx \left(\frac{1.96 \cdot \sigma}{\varepsilon}\right)^2,
+\]
+where \(\sigma\) is estimated from a preliminary simulation.
+
+
+\section{Numerical Implementation and Results}
+
+
+Simulations were carried out in Python using \(N = 200\,000\) scenarios for each case. Table \ref{tab:results} compares prices obtained by Monte Carlo simulation with analytical Black--Scholes values.
+
+\begin{table}[H]
+\centering
+\caption{Price comparison: Black--Scholes vs Monte Carlo (95\% CI, $N=200\,000$).}
+\label{tab:results}
+\begin{tabular}{@{}l l r r r r r r r r r r@{}}
+\toprule
+Scen. & Type & $S_0$ & $K$ & $r$ & $\sigma$ & $T$ & BS & MC & CI 95\% low & CI 95\% high & SE \\
+\midrule
+A & Call & 100 & 100 & 0.05 & 0.20 & 1.0 & 10.4506 & 10.4260 & 10.3615 & 10.4905 & 0.032911 \\
+B & Call & 100 & 100 & 0.05 & 0.40 & 1.0 & 18.0230 & 17.9820 & 17.8449 & 18.1190 & 0.069918 \\
+C & Call & 100 & 100 & 0.05 & 0.20 & 2.0 & 16.1268 & 16.0896 & 15.9908 & 16.1883 & 0.050375 \\
+D & Call & 100 & 120 & 0.05 & 0.20 & 1.0 &  3.2475 &  3.2482 &  3.2102 &  3.2862 & 0.019378 \\
+E & Call & 100 &  80 & 0.05 & 0.20 & 1.0 & 24.5888 & 24.5643 & 24.4803 & 24.6482 & 0.042828 \\
+F & Put  & 100 & 100 & 0.05 & 0.20 & 1.0 &  5.5735 &  5.5760 &  5.5381 &  5.6140 & 0.019367 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection*{Error Analysis: Empirical vs Theoretical Estimate}
+
+For each scenario, we estimate the statistical error of the Monte Carlo method as:
+\[
+\widehat{SE} = \frac{s_N}{\sqrt{N}},
+\]
+and at the 95\% confidence level the half-width of the confidence interval is:
+\[
+h_{95} = 1.96 \cdot \widehat{SE}.
+\]
+To compare empirical results with the theoretical prediction (CLT), we compute the observed error relative to the analytical value:
+\[
+\Delta = \left|\widehat{V}_N - V_{BS}\right|.
+\]
+If the Gaussian approximation from the CLT is adequate, we generally expect \(\Delta\) to be of the order of \(h_{95}\), and the ratio:
+\[
+\rho = \frac{\Delta}{h_{95}}
+\]
+to typically be below 1 (especially for large samples).
+
+\begin{table}[h!]\centering
+\caption{Error analysis: comparison between observed error and theoretical estimate (95\%).}
+\begin{tabular}{cccccc}\hline
+Scen. & $V_{BS}$ & $\hat V_{MC}$ & $|\hat V_{MC}-V_{BS}|$ & $1.96\,SE$ & $\rho$ \\
+\hline
+A & 10.4506 & 10.4260 & 0.0246 & 0.0645 & 0.381 \\
+B & 18.0230 & 17.9820 & 0.0410 & 0.1370 & 0.299 \\
+C & 16.1268 & 16.0896 & 0.0372 & 0.0987 & 0.377 \\
+D & 3.2475 & 3.2482 & 0.0007 & 0.0380 & 0.019 \\
+E & 24.5888 & 24.5643 & 0.0246 & 0.0839 & 0.293 \\
+F & 5.5735 & 5.5760 & 0.0025 & 0.0380 & 0.066 \\
+\hline\end{tabular}
+\label{tab:error_analysis}
+\end{table}
+
+In all scenarios, \(\Delta < h_{95}\), which is consistent with the fact that \(V_{BS}\) falls inside the reported 95\% confidence interval for the Monte Carlo estimate.
+
+
+\section{Figures}
+
+Figure \ref{fig:st} shows the distribution of simulated values of \(S_T\), compared with the theoretical log-normal density, confirming the Black--Scholes model assumption.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.6\textwidth]{fig1_ST_distribution.png}
+\caption{Distribution of \(S_T\): Monte Carlo simulation vs theoretical log-normal density.}
+\label{fig:st}
+\end{figure}
+
+Figure \ref{fig:conv} shows the convergence of the Monte Carlo estimate towards the Black--Scholes price and the narrowing of the confidence interval as the number of simulations increases, at a rate approximately proportional to \(1/\sqrt{N}\).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.6\textwidth]{fig2_convergence_CI.png}
+\caption{Convergence of the Monte Carlo estimate and 95\% confidence interval.}
+\label{fig:conv}
+\end{figure}
+
+
+\section{Implementation Details and Usage}
+
+
+\subsection{Application Architecture and Code Structure}
+The implementation was carried out in Python, structured modularly to separate the mathematical computation logic from the visualisation and reporting components. The source code (\texttt{script.py}) is organised into the following main functions:
+
+\begin{itemize}
+    \item \textbf{\texttt{bs\_call\_price} / \textbf{\texttt{bs\_put\_price}}}: Implement the analytical Black-Scholes formula. These functions serve as the exact reference (\textit{ground truth}) for validating simulation results.
+    
+    \item \textbf{\texttt{mc\_option\_price}}: The core of the Monte Carlo algorithm. This function carries out the essential simulation steps:
+    \begin{enumerate}
+        \item Generating \(N\) standard normal random variables \(Z \sim \mathcal{N}(0,1)\);
+        \item Vectorised simulation of the asset price at maturity \(S_T\) according to geometric Brownian motion;
+        \item Computing the option payoff and discounting it by the factor \(e^{-rT}\);
+        \item Estimating the mean price, standard error, and confidence interval (95\%).
+    \end{enumerate}
+    
+    \item \textbf{\texttt{plot\_convergence}} and \textbf{\texttt{plot\_ST\_distribution}}: Dedicated functions for generating plots illustrating the price distribution and estimator convergence.
+    
+    \item \textbf{\texttt{main}}: The main function that defines the test scenarios (A--F), runs the simulations, and automatically exports results in LaTeX format.
+\end{itemize}
+
+\subsection{Usage Instructions}
+Running the simulation requires a Python 3.x environment with the following libraries installed:
+\begin{itemize}
+    \item \texttt{numpy}: for efficient vectorised operations;
+    \item \texttt{matplotlib}: for generating figures.
+\end{itemize}
+
+\textbf{Running the application:}
+The script is executed from the command line using:
+\begin{verbatim}
+python script.py
+\end{verbatim}
+
+After execution, the program prints a comparison table to the console and generates the figure files (\texttt{.png}) and results table (\texttt{.tex}) in the current directory.
+
+\subsection{Usage Example}
+Below is an example of calling the simulation function for a Call option with parameters \(S_0=100\), \(K=100\), \(T=1.0\), \(\sigma=0.20\) and \(N=200\,000\) simulations:
+
+\begin{verbatim}
+result = mc_option_price(
+    S0=100, K=100, r=0.05, sigma=0.20, T=1.0,
+    N=200000, option_type="call"
+)
+
+print(f"MC estimated price: {result['price_hat']:.4f}")
+print(f"95% CI: [{result['ci95'][0]:.4f}, {result['ci95'][1]:.4f}]")
+\end{verbatim}
+
+
+\section{Conclusions}
+
+
+The Monte Carlo method is a flexible and intuitive technique for pricing financial options, based on simulating a large number of possible scenarios for the evolution of the underlying asset price. Although exact analytical formulas exist for standard European options, Monte Carlo simulation correctly reproduces these results and allows error estimation via the Central Limit Theorem.
+
+The numerical results confirm the agreement between Monte Carlo and Black--Scholes prices, and the confidence interval analysis highlights the decrease in statistical error as the number of simulations increases. The method is thus validated and can readily be extended to more complex financial instruments.
+
+
+\section*{Bibliography}
+
+
+\begin{itemize}
+\item Black, F. and Scholes, M. (1973). The Pricing of Options and Corporate Liabilities. \emph{Journal of Political Economy}, 81(3), 637--654.
+\item Glasserman, P. (2004). \emph{Monte Carlo Methods in Financial Engineering}. Springer.
+\item Hull, J. C. (2018). \emph{Options, Futures, and Other Derivatives}. Pearson.
+\end{itemize}
+
+\end{document}

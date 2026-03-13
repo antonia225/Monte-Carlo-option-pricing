@@ -1,0 +1,15 @@
+# Latex files
+*.aux
+*.fdb_latexmk
+*.fls
+*.log
+*.toc
+*.gz
+*.synctex*
+*.out
+
+.venv
+
+documentatie.pdf
+__pycache__/
+*.pyc
