@@ -5,11 +5,33 @@ import matplotlib.pyplot as plt
 # MARK: - Normal CDF
 
 def norm_cdf(x: float) -> float:
+    """
+    Compute the cumulative distribution function (CDF) of the standard normal distribution.
+    
+    Args
+        x (float): Input value.
+    Returns
+        float: CDF value at x.
+    """
+    
     return 0.5 * (1.0 + math.erf(x / math.sqrt(2.0)))
 
-# MARK: - Black–Scholes (fara dividende)
+# MARK: - Black–Scholes (no dividends)
 
 def bs_call_price(S0: float, K: float, r: float, sigma: float, T: float) -> float:
+    """
+    Calculate the Black-Scholes price for a European call option (no dividends).
+    
+    Args
+        S0 (float): Initial stock price.
+        K (float): Strike price.
+        r (float): Risk-free interest rate.
+        sigma (float): Volatility.
+        T (float): Time to maturity (years).
+    Returns
+        float: Call option price.
+    """
+    
     if T <= 0 or sigma <= 0:
         return max(S0 - K, 0.0)
     d1 = (math.log(S0 / K) + (r + 0.5 * sigma**2) * T) / (sigma * math.sqrt(T))
@@ -17,6 +39,19 @@ def bs_call_price(S0: float, K: float, r: float, sigma: float, T: float) -> floa
     return S0 * norm_cdf(d1) - K * math.exp(-r * T) * norm_cdf(d2)
 
 def bs_put_price(S0: float, K: float, r: float, sigma: float, T: float) -> float:
+    """
+    Calculate the Black-Scholes price for a European put option (no dividends).
+
+    Args
+        S0 (float): Initial stock price.
+        K (float): Strike price.
+        r (float): Risk-free interest rate.
+        sigma (float): Volatility.
+        T (float): Time to maturity (years).
+    Returns
+        float: Put option price.
+    """
+    
     if T <= 0 or sigma <= 0:
         return max(K - S0, 0.0)
     d1 = (math.log(S0 / K) + (r + 0.5 * sigma**2) * T) / (sigma * math.sqrt(T))
@@ -29,9 +64,25 @@ def mc_option_price(
     S0: float, K: float, r: float, sigma: float, T: float,
     N: int, option_type: str = "call", seed: int = 42
 ):
+    """
+    Estimate the price of a European option using Monte Carlo simulation.
+
+    Args
+        S0 (float): Initial stock price.
+        K (float): Strike price.
+        r (float): Risk-free interest rate.
+        sigma (float): Volatility.
+        T (float): Time to maturity (years).
+        N (int): Number of simulations.
+        option_type (str): 'call' or 'put'.            
+        seed (int): Random seed for reproducibility.
+    Returns
+        dict: Contains simulated terminal prices, estimated price, standard deviation, standard error, and 95% confidence interval.
+    """
+
     rng = np.random.default_rng(seed)
 
-    # Simulare S_T in masura neutra la risc
+    # Simulate S_T in risk-neutral measure
     Z = rng.standard_normal(N)
     ST = S0 * np.exp((r - 0.5 * sigma**2) * T + sigma * np.sqrt(T) * Z)
 
@@ -41,13 +92,13 @@ def mc_option_price(
     elif option_type == "put":
         payoff = np.maximum(K - ST, 0.0)
     else:
-        raise ValueError("option_type trebuie sa fie 'call' sau 'put'")
+        raise ValueError("option_type must be 'call' or 'put'")
 
-    # Payoff actualizat (variabilele X_i)
+    # Discounted payoff (variables X_i)
     disc = math.exp(-r * T)
     X = disc * payoff
 
-    # Estimare + eroare standard + IC 95%
+    # Estimate + standard error + 95% CI
     price_hat = float(X.mean())
     s = float(X.std(ddof=1))
     se = s / math.sqrt(N)
@@ -63,9 +114,21 @@ def mc_option_price(
         "ci95": (ci_low, ci_high),
     }
 
-# MARK: - Figura 1
+# MARK: - Figure 1
 
 def plot_ST_distribution(ST, S0, r, sigma, T, filename="fig1_ST_distribution.png"):
+    """
+    Plot the distribution of simulated terminal stock prices S_T and compare with theoretical log-normal density.
+
+    Args          
+        ST (np.ndarray): Simulated terminal prices.
+        S0 (float): Initial stock price.
+        r (float): Risk-free interest rate.
+        sigma (float): Volatility.     
+        T (float): Time to maturity (years).
+        filename (str): Output filename for the plot.
+    """
+    
     # ln(S_T) ~ Normal(m, v)
     m = math.log(S0) + (r - 0.5 * sigma**2) * T
     v = sigma**2 * T
@@ -73,21 +136,34 @@ def plot_ST_distribution(ST, S0, r, sigma, T, filename="fig1_ST_distribution.png
     plt.figure()
     plt.hist(ST, bins=60, density=True)
 
-    # densitate lognormala
+    # lognormal density
     x = np.linspace(max(1e-6, float(np.min(ST))), float(np.max(ST)), 600)
     dens = (1.0 / (x * math.sqrt(2.0 * math.pi * v))) * np.exp(-(np.log(x) - m) ** 2 / (2.0 * v))
     plt.plot(x, dens)
 
-    plt.title("Distributia lui S_T: simulare vs densitate log-normala teoretica")
+    plt.title("Distribution of S_T: simulation vs theoretical log-normal density")
     plt.xlabel("S_T")
-    plt.ylabel("Densitate")
+    plt.ylabel("Density")
     plt.tight_layout()
     plt.savefig(filename, dpi=200)
     plt.close()
 
-# MARK: - Figura 2
+# MARK: - Figure 2
 
 def plot_convergence(S0, K, r, sigma, T, option_type="call", filename="fig2_convergence_CI.png"):
+    """
+    Plot the convergence of Monte Carlo estimates and 95% confidence intervals as the number of simulations increases.
+
+    Args
+        S0 (float): Initial stock price.
+        K (float): Strike price.
+        r (float): Risk-free interest rate.
+        sigma (float): Volatility.
+        T (float): Time to maturity (years).
+        option_type (str): 'call' or 'put'.
+        filename (str): Output filename for the plot.
+    """
+    
     N_list = [200, 500, 1000, 2000, 5000, 10000, 20000, 50000, 100000]
     estimates, lo_list, hi_list = [], [], []
 
@@ -105,17 +181,21 @@ def plot_convergence(S0, K, r, sigma, T, option_type="call", filename="fig2_conv
     plt.fill_between(N_list, lo_list, hi_list, alpha=0.25)
     plt.hlines(bs, xmin=min(N_list), xmax=max(N_list), linestyles="dashed")
 
-    plt.title(f"Convergenta MC + IC 95% ({option_type})")
-    plt.xlabel("Numar simulari N (log)")
-    plt.ylabel("Pret")
+    plt.title(f"MC convergence + 95% CI ({option_type})")
+    plt.xlabel("Number of simulations N (log)")
+    plt.ylabel("Price")
     plt.tight_layout()
     plt.savefig(filename, dpi=200)
     plt.close()
 
-# MARK: - Rulare scenarii 
+# MARK: - Run scenarios 
 
 def main():
-    # Scenarii (A–F)
+    """
+    Run option pricing scenarios, error analysis, and generate output files (plots and LaTeX table).
+    """
+    
+    # Scenarios (A–F)
     scenarios = [
         ("A", "call", 100, 100, 0.05, 0.20, 1.0),
         ("B", "call", 100, 100, 0.05, 0.40, 1.0),
@@ -128,7 +208,7 @@ def main():
     N = 200_000
 
     print(
-        "Scenariu | Tip | S0 | K | r | sigma | T | "
+        "Scenario | Type | S0 | K | r | sigma | T | "
         "BS | MC | CI95_low | CI95_high | SE | AbsError | HalfWidth95 | ErrRatio | BS_in_CI95"
     )
 
@@ -143,7 +223,7 @@ def main():
         lo, hi = out["ci95"]
         se = out["se"]
 
-        # Analiza erorii vs estimare teoretica (CLT)
+        # Error analysis vs theoretical estimate (CLT)
         abs_error = abs(mc - bs)
         half_width_95 = 1.96 * se
         err_ratio = abs_error / half_width_95 if half_width_95 > 0 else float("nan")
@@ -177,34 +257,33 @@ def main():
         )
 
     coverage = sum(inside_flags) / len(inside_flags)
-    print(f"\nCoverage pe scenarii (proportia BS in IC95): {coverage:.3f}")
+    print(f"\nCoverage across scenarios (proportion BS in CI95): {coverage:.3f}")
 
     # Export LaTeX
     latex_file = "table_error_analysis.tex"
     with open(latex_file, "w", encoding="utf-8") as f:
         f.write("\\begin{table}[h!]\\centering\n")
-        f.write("\\caption{Analiza erorii: comparație între eroarea observată și semilățimea IC la 95\\%.}\n")
+        f.write("\\caption{Error analysis: comparison between observed error and 95% CI half-width.}\n")
         f.write("\\begin{tabular}{cccccc}\\hline\n")
-        f.write("Scen. & $V_{BS}$ & $\\hat V_{MC}$ & $|\\hat V_{MC}-V_{BS}|$ & $1.96\\,SE$ & $\\rho$ \\\\\\hline\n")
+        f.write("Scenario & $V_{BS}$ & $\\hat V_{MC}$ & $|\\hat V_{MC}-V_{BS}|$ & $1.96\\,SE$ & $\\rho$ \\\\hline\n")
         for row in rows:
             f.write(
                 f"{row['Scenario']} & {row['BS']:.4f} & {row['MC']:.4f} & {row['AbsError']:.4f} & "
-                f"{row['HalfWidth95']:.4f} & {row['ErrRatio']:.3f} \\\\\n"
+                f"{row['HalfWidth95']:.4f} & {row['ErrRatio']:.3f} \\\\n"
             )
         f.write("\\hline\\end{tabular}\n\\end{table}\n")
-    print(f"Salvat: {latex_file}")
+    print(f"Saved: {latex_file}")
 
-    # Figuri pentru scenariul A
+    # Figures for scenario A
     S0, K, r, sigma, T = 100, 100, 0.05, 0.20, 1.0
     outA = mc_option_price(S0, K, r, sigma, T, N, option_type="call", seed=999)
     plot_ST_distribution(outA["ST"], S0, r, sigma, T, filename="fig1_ST_distribution.png")
     plot_convergence(S0, K, r, sigma, T, option_type="call", filename="fig2_convergence_CI.png")
 
-    print("\nFisiere generate:")
+    print("\nGenerated files:")
     print("- fig1_ST_distribution.png")
     print("- fig2_convergence_CI.png")
     print("- table_error_analysis.tex")
 
 if __name__ == "__main__":
     main()
-    
